@@ -1,0 +1,59 @@
+{
+  "info": {
+    "name": "TenantService API",
+    "description": "TenantService endpoints for property, room, tenant, residency, and rent-plan workflows. Start the service and database first. Default baseUrl is http://localhost:3001. The internal rent endpoint is service-to-service and should not be exposed through a public gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001" },
+    { "key": "propertyId", "value": "3" },
+    { "key": "roomId", "value": "" },
+    { "key": "tenantId", "value": "" },
+    { "key": "coupleTenantId", "value": "" },
+    { "key": "roommateTenantId", "value": "" },
+    { "key": "sharing", "value": "2" },
+    { "key": "capacity", "value": "2" },
+    { "key": "joinedOn", "value": "2026-01-01" },
+    { "key": "noticeDate", "value": "2026-04-01" },
+    { "key": "leftOn", "value": "2026-05-02" }
+  ],
+  "item": [
+    {
+      "name": "Health and discovery",
+      "item": [
+        { "name": "Health check", "request": { "method": "GET", "url": "{{baseUrl}}/health" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Service is healthy', () => pm.response.to.have.status(200));"] } }] },
+        { "name": "List properties", "request": { "method": "GET", "url": "{{baseUrl}}/properties" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Properties returned', () => pm.response.to.have.status(200));", "const data = pm.response.json();", "if (data.properties?.length) {", "  const p = data.properties.find(x => x.kind === 'COLIVING') || data.properties[0];", "  pm.collectionVariables.set('propertyId', String(p.id));", "}"] } }] },
+        { "name": "List tenants (pagination)", "request": { "method": "GET", "url": "{{baseUrl}}/tenants?limit=50&offset=0" } },
+        { "name": "List rooms and occupancy", "request": { "method": "GET", "url": "{{baseUrl}}/properties/{{propertyId}}/rooms" } },
+        { "name": "List rent plans", "request": { "method": "GET", "url": "{{baseUrl}}/properties/{{propertyId}}/rent-plans" } }
+      ]
+    },
+    {
+      "name": "Property and room setup",
+      "description": "Seed data adds properties and rent plans but no rooms. Run these requests to set up a room for tenant workflows.",
+      "item": [
+        { "name": "Set rent plan for 2-sharing", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"monthlyRent\": 8000\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/properties/{{propertyId}}/rent-plans/{{sharing}}" } },
+        { "name": "Create room", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"roomNo\": \"P{{$timestamp}}\",\n  \"capacity\": {{capacity}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/properties/{{propertyId}}/rooms" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Room created', () => pm.response.to.have.status(201));", "const data = pm.response.json();", "if (data.room?.id) pm.collectionVariables.set('roomId', String(data.room.id));"] } }] },
+        { "name": "Change room capacity", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"capacity\": {{capacity}}\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/rooms/{{roomId}}" } }
+      ]
+    },
+    {
+      "name": "Tenant and stay workflows",
+      "item": [
+        { "name": "Register tenant", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Alex\",\n  \"lastName\": \"Tester\",\n  \"email\": \"alex.{{$randomUUID}}@example.test\",\n  \"phone\": \"+919876543210\",\n  \"gender\": \"MALE\",\n  \"roomId\": {{roomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/tenants" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tenant registered', () => pm.response.to.have.status(201));", "const data = pm.response.json();", "if (data.tenant?.id) pm.collectionVariables.set('tenantId', data.tenant.id);"] } }] },
+        { "name": "Register couple", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"partners\": [\n    {\"firstName\":\"Sam\",\"lastName\":\"Partner\",\"email\":\"sam.{{$randomUUID}}@example.test\",\"phone\":\"+919876543211\",\"gender\":\"MALE\"},\n    {\"firstName\":\"Riya\",\"lastName\":\"Partner\",\"email\":\"riya.{{$randomUUID}}@example.test\",\"phone\":\"+919876543212\",\"gender\":\"FEMALE\"}\n  ],\n  \"roomId\": {{roomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/tenants/couples" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Couple registered', () => pm.response.to.have.status(201));", "const data = pm.response.json();", "if (data.residents?.length) pm.collectionVariables.set('coupleTenantId', data.residents[0].tenant.id);"] } }] },
+        { "name": "Get tenant and current stay", "request": { "method": "GET", "url": "{{baseUrl}}/tenants/{{tenantId}}" } },
+        { "name": "List roommates", "request": { "method": "GET", "url": "{{baseUrl}}/tenants/{{tenantId}}/roommates" } },
+        { "name": "Give notice", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"date\": \"{{noticeDate}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/tenants/{{tenantId}}/notice" } },
+        { "name": "Move out and calculate deposit refund", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"leftOn\": \"{{leftOn}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/tenants/{{tenantId}}/move-out" } }
+      ]
+    },
+    {
+      "name": "Internal service endpoint",
+      "description": "For service-to-service access only.",
+      "item": [
+        { "name": "Get active tenant monthly rent", "request": { "method": "GET", "url": "{{baseUrl}}/internal/tenants/{{tenantId}}/rent" } }
+      ]
+    }
+  ]
+}

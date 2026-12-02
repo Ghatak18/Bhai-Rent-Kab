@@ -1,0 +1,1864 @@
+{
+  "info": {
+    "name": "PG tenant-service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run the whole collection in order (Collection Runner). Folder 0 refreshes run-specific values."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function refresh() {",
+          "  const day = (o) => new Date(Date.now() + o * 86400000).toISOString().slice(0, 10);",
+          "  pm.collectionVariables.set('runId', String(Date.now()).slice(-7));",
+          "  pm.collectionVariables.set('joinedOn', day(-60));",
+          "  pm.collectionVariables.set('noticeOn', day(-35));",
+          "  pm.collectionVariables.set('lateNoticeOn', day(-10));",
+          "  pm.collectionVariables.set('leftOn', day(0));",
+          "}",
+          "if (!pm.collectionVariables.get('runId')) { refresh(); }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Health and reference data",
+      "description": "Run first: it refreshes the run id and dates and loads property ids and rents.",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function refresh() {",
+                  "  const day = (o) => new Date(Date.now() + o * 86400000).toISOString().slice(0, 10);",
+                  "  pm.collectionVariables.set('runId', String(Date.now()).slice(-7));",
+                  "  pm.collectionVariables.set('joinedOn', day(-60));",
+                  "  pm.collectionVariables.set('noticeOn', day(-35));",
+                  "  pm.collectionVariables.set('lateNoticeOn', day(-10));",
+                  "  pm.collectionVariables.set('leftOn', day(0));",
+                  "}",
+                  "refresh();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "List properties",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const props = pm.response.json().properties;",
+                  "pm.test('three properties seeded', () => pm.expect(props.length).to.be.at.least(3));",
+                  "const by = (k) => props.find(p => p.kind === k);",
+                  "pm.collectionVariables.set('boysId', by('BOYS').id);",
+                  "pm.collectionVariables.set('girlsId', by('GIRLS').id);",
+                  "pm.collectionVariables.set('colivId', by('COLIVING').id);",
+                  "pm.collectionVariables.set('colivCoupleRent', by('COLIVING').coupleRoomRent);",
+                  "pm.test('only coliv accepts couples', () => {",
+                  "  pm.expect(by('COLIVING').coupleRoomRent).to.be.a('number');",
+                  "  pm.expect(by('BOYS').coupleRoomRent).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/properties"
+          }
+        },
+        {
+          "name": "Boys rent plans",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const plans = pm.response.json().rentPlans;",
+                  "const rent = (n) => plans.find(p => p.sharing === n).monthlyRent;",
+                  "pm.test('1, 2 and 3 sharing exist', () => pm.expect([1,2,3].every(n => plans.some(p => p.sharing === n))).to.eql(true));",
+                  "pm.collectionVariables.set('boysRent2', rent(2));",
+                  "pm.collectionVariables.set('boysRent3', rent(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rent-plans"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Rooms",
+      "description": "Creates the rooms used by the rest of the run.",
+      "item": [
+        {
+          "name": "Create boys room (3-sharing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json().room;",
+                  "pm.collectionVariables.set('boysRoomId', r.id);",
+                  "pm.test('capacity 3', () => pm.expect(r.capacity).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"roomNo\": \"B{{runId}}\", \"capacity\": 3 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create girls room (2-sharing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('girlsRoomId', pm.response.json().room.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{girlsId}}/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"roomNo\": \"G{{runId}}\", \"capacity\": 2 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create coliv double room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('colivDoubleRoomId', pm.response.json().room.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{colivId}}/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"roomNo\": \"C{{runId}}\", \"capacity\": 2 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create coliv triple room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('colivTripleRoomId', pm.response.json().room.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{colivId}}/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"roomNo\": \"T{{runId}}\", \"capacity\": 3 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Duplicate room number is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"code is ROOM_EXISTS\", () => pm.expect(pm.response.json().code).to.eql(\"ROOM_EXISTS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"roomNo\": \"B{{runId}}\", \"capacity\": 3 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Capacity without a rent plan is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is NO_RENT_PLAN\", () => pm.expect(pm.response.json().code).to.eql(\"NO_RENT_PLAN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"roomNo\": \"X{{runId}}\", \"capacity\": 7 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Boys rooms with occupancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const room = pm.response.json().rooms.find(r => r.id === Number(pm.collectionVariables.get('boysRoomId')));",
+                  "pm.test('new room is empty', () => { pm.expect(room.occupants).to.eql(0); pm.expect(room.freeBeds).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rooms"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Single tenant lifecycle (boys PG)",
+      "description": "Register, roommates, rent, notice, move-out and the deposit refund rule.",
+      "item": [
+        {
+          "name": "Register Ann",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('annId', b.tenant.id);",
+                  "pm.test('deposit 3000, refundable 1500', () => { pm.expect(b.stay.depositPaid).to.eql(3000); pm.expect(b.stay.refundableDeposit).to.eql(1500); });",
+                  "pm.test('join date kept as plain date', () => pm.expect(b.stay.joinedOn).to.eql(pm.collectionVariables.get('joinedOn')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ann\", \"lastName\": \"Test\", \"email\": \"ann.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{boysRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register Bob (same room)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bobId', pm.response.json().tenant.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Bob\", \"lastName\": \"Test\", \"email\": \"bob.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{boysRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ann's details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('has an active stay in the boys room', () => pm.expect(pm.response.json().currentStay.roomId).to.eql(Number(pm.collectionVariables.get('boysRoomId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tenants/{{annId}}"
+          }
+        },
+        {
+          "name": "Ann's roommates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('Bob is the roommate', () => pm.expect(pm.response.json().roommates.map(t => t.id)).to.eql([pm.collectionVariables.get('bobId')]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tenants/{{annId}}/roommates"
+          }
+        },
+        {
+          "name": "Boys rooms: occupancy now 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const room = pm.response.json().rooms.find(r => r.id === Number(pm.collectionVariables.get('boysRoomId')));",
+                  "pm.test('2 occupants, 1 free bed', () => { pm.expect(room.occupants).to.eql(2); pm.expect(room.freeBeds).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rooms"
+          }
+        },
+        {
+          "name": "Ann's monthly rent (internal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('equals the 3-sharing plan', () => pm.expect(pm.response.json().monthlyRent).to.eql(Number(pm.collectionVariables.get('boysRent3'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/tenants/{{annId}}/rent"
+          }
+        },
+        {
+          "name": "Same email in other case is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"code is EMAIL_TAKEN\", () => pm.expect(pm.response.json().code).to.eql(\"EMAIL_TAKEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ann\", \"lastName\": \"Test\", \"email\": \"ANN.{{runId}}@PG.TEST\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{boysRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ann gives notice (35 days ago)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('notice recorded', () => pm.expect(pm.response.json().stay.noticeGivenOn).to.eql(pm.collectionVariables.get('noticeOn')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{annId}}/notice",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"date\": \"{{noticeOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Second notice is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"code is NOTICE_ALREADY_GIVEN\", () => pm.expect(pm.response.json().code).to.eql(\"NOTICE_ALREADY_GIVEN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{annId}}/notice",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"date\": \"{{noticeOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ann moves out: refund 1500",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('eligible for the refundable half', () => { pm.expect(b.refund.refundEligible).to.eql(true); pm.expect(b.refund.refundAmount).to.eql(1500); });",
+                  "pm.test('no partner to flag', () => pm.expect(b.remainingPartner).to.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{annId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Bob gives late notice (10 days ago)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{bobId}}/notice",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"date\": \"{{lateNoticeOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Bob moves out: no refund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('late notice, nothing refunded', () => { pm.expect(b.refund.refundEligible).to.eql(false); pm.expect(b.refund.refundAmount).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{bobId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ann has no rent after leaving",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"code is NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/tenants/{{annId}}/rent"
+          }
+        },
+        {
+          "name": "Ann cannot move out twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"code is NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{annId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Couple lifecycle (coliv double room)",
+      "description": "Pair registration, the room-wise couple rent, and one partner leaving.",
+      "item": [
+        {
+          "name": "Register couple Kit and Liz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json().residents;",
+                  "pm.test('two residents share one couple id', () => { pm.expect(r.length).to.eql(2); pm.expect(r[0].tenant.coupleId).to.be.a('string'); pm.expect(r[0].tenant.coupleId).to.eql(r[1].tenant.coupleId); });",
+                  "pm.collectionVariables.set('kitId', r[0].tenant.id);",
+                  "pm.collectionVariables.set('lizId', r[1].tenant.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/couples",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partners\": [\n    {\"firstName\": \"Kit\", \"lastName\": \"Test\", \"email\": \"kit.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\"},\n    {\"firstName\": \"Liz\", \"lastName\": \"Test\", \"email\": \"liz.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"FEMALE\"}\n  ],\n  \"roomId\": {{colivDoubleRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Kit's rent is half the couple rent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('couple rent / 2', () => pm.expect(pm.response.json().monthlyRent).to.eql(Number(pm.collectionVariables.get('colivCoupleRent')) / 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/tenants/{{kitId}}/rent"
+          }
+        },
+        {
+          "name": "Single tenant into the couple's room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is ROOM_FULL\", () => pm.expect(pm.response.json().code).to.eql(\"ROOM_FULL\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Max\", \"lastName\": \"Test\", \"email\": \"max.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{colivDoubleRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Couple into a 3-sharing room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is COUPLE_NEEDS_DOUBLE_ROOM\", () => pm.expect(pm.response.json().code).to.eql(\"COUPLE_NEEDS_DOUBLE_ROOM\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/couples",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partners\": [\n    {\"firstName\": \"Jon\", \"lastName\": \"Test\", \"email\": \"jon.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\"},\n    {\"firstName\": \"Joy\", \"lastName\": \"Test\", \"email\": \"joy.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"FEMALE\"}\n  ],\n  \"roomId\": {{colivTripleRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Couple's room cannot change capacity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is COUPLE_ROOM_MUST_STAY_DOUBLE\", () => pm.expect(pm.response.json().code).to.eql(\"COUPLE_ROOM_MUST_STAY_DOUBLE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms/{{colivDoubleRoomId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"capacity\": 3 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Kit gives notice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{kitId}}/notice",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"date\": \"{{noticeOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Kit moves out: Liz is flagged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('remaining partner is Liz', () => pm.expect(b.remainingPartner.firstName).to.eql('Liz'));",
+                  "pm.test('Kit gets the refund', () => pm.expect(b.refund.refundAmount).to.eql(1500));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{kitId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Placement rules",
+      "description": "Gender and couple rules across the three properties.",
+      "item": [
+        {
+          "name": "Eve (woman) into coliv triple",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('eveId', pm.response.json().tenant.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Eve\", \"lastName\": \"Test\", \"email\": \"eve.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"FEMALE\",\n  \"roomId\": {{colivTripleRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Gus (man) into Eve's room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is ROOM_GENDER_MISMATCH\", () => pm.expect(pm.response.json().code).to.eql(\"ROOM_GENDER_MISMATCH\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Gus\", \"lastName\": \"Test\", \"email\": \"gus.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{colivTripleRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fay (woman) into Eve's room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('fayId', pm.response.json().tenant.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Fay\", \"lastName\": \"Test\", \"email\": \"fay.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"FEMALE\",\n  \"roomId\": {{colivTripleRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Capacity below occupants is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is CAPACITY_BELOW_OCCUPANTS\", () => pm.expect(pm.response.json().code).to.eql(\"CAPACITY_BELOW_OCCUPANTS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms/{{colivTripleRoomId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"capacity\": 1 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Woman into boys PG",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is PROPERTY_GENDER_MISMATCH\", () => pm.expect(pm.response.json().code).to.eql(\"PROPERTY_GENDER_MISMATCH\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Zoe\", \"lastName\": \"Test\", \"email\": \"zoe.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"FEMALE\",\n  \"roomId\": {{boysRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Man into girls PG",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is PROPERTY_GENDER_MISMATCH\", () => pm.expect(pm.response.json().code).to.eql(\"PROPERTY_GENDER_MISMATCH\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ray\", \"lastName\": \"Test\", \"email\": \"ray.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{girlsRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Couple into boys PG",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is COUPLES_NOT_ALLOWED\", () => pm.expect(pm.response.json().code).to.eql(\"COUPLES_NOT_ALLOWED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/couples",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partners\": [\n    {\"firstName\": \"Sam\", \"lastName\": \"Test\", \"email\": \"sam.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\"},\n    {\"firstName\": \"Sue\", \"lastName\": \"Test\", \"email\": \"sue.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"FEMALE\"}\n  ],\n  \"roomId\": {{boysRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Rent and capacity changes",
+      "description": "A rent hike applies to everyone on the plan; rent follows room capacity. Values are restored at the end.",
+      "item": [
+        {
+          "name": "Register Cy (boys room)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cyId', pm.response.json().tenant.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Cy\", \"lastName\": \"Test\", \"email\": \"cy.{{runId}}@pg.test\", \"phone\": \"9876543210\", \"gender\": \"MALE\",\n  \"roomId\": {{boysRoomId}},\n  \"joinedOn\": \"{{joinedOn}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Raise the 3-sharing rent by 500",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('boysRentHike', Number(pm.collectionVariables.get('boysRent3')) + 500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('new rent stored', () => pm.expect(pm.response.json().rentPlan.monthlyRent).to.eql(Number(pm.collectionVariables.get('boysRentHike'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rent-plans/3",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"monthlyRent\": {{boysRentHike}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cy's rent follows the hike",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('hiked rent', () => pm.expect(pm.response.json().monthlyRent).to.eql(Number(pm.collectionVariables.get('boysRentHike'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/tenants/{{cyId}}/rent"
+          }
+        },
+        {
+          "name": "Restore the original rent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/properties/{{boysId}}/rent-plans/3",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"monthlyRent\": {{boysRent3}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Shrink the room to 2-sharing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('capacity 2', () => pm.expect(pm.response.json().room.capacity).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms/{{boysRoomId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"capacity\": 2 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cy's rent is now the 2-sharing rent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('2-sharing rent', () => pm.expect(pm.response.json().monthlyRent).to.eql(Number(pm.collectionVariables.get('boysRent2'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/tenants/{{cyId}}/rent"
+          }
+        },
+        {
+          "name": "Restore the room to 3-sharing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms/{{boysRoomId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"capacity\": 3 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cy's rent is back to the 3-sharing rent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('3-sharing rent', () => pm.expect(pm.response.json().monthlyRent).to.eql(Number(pm.collectionVariables.get('boysRent3'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/tenants/{{cyId}}/rent"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Validation and error shapes",
+      "description": "Every failure should return a JSON body with a code.",
+      "item": [
+        {
+          "name": "Invalid body lists every problem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test('one detail per bad field', () => pm.expect(pm.response.json().details.length).to.be.at.least(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"firstName\": \"\", \"lastName\": \"X\", \"email\": \"nope\", \"phone\": \"1\", \"gender\": \"X\", \"roomId\": \"abc\", \"joinedOn\": \"2026-02-30\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"code is BAD_REQUEST\", () => pm.expect(pm.response.json().code).to.eql(\"BAD_REQUEST\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants",
+            "body": {
+              "mode": "raw",
+              "raw": "{bad json",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tenant id is not a uuid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"code is VALIDATION_ERROR\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_ERROR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tenants/not-a-uuid"
+          }
+        },
+        {
+          "name": "Unknown tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"code is NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tenants/00000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "name": "Unknown route",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"code is NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/no-such-route"
+          }
+        },
+        {
+          "name": "Notice dated before joining",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is NOTICE_BEFORE_JOINING\", () => pm.expect(pm.response.json().code).to.eql(\"NOTICE_BEFORE_JOINING\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{cyId}}/notice",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"date\": \"2000-01-01\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Leaving before joining",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"code is LEAVING_BEFORE_JOINING\", () => pm.expect(pm.response.json().code).to.eql(\"LEAVING_BEFORE_JOINING\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{cyId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"2000-01-01\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('at most 2', () => pm.expect(pm.response.json().tenants.length).to.be.at.most(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tenants?limit=2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Cleanup",
+      "description": "Moves everyone still in a bed out, so rooms are empty after the run.",
+      "item": [
+        {
+          "name": "Liz moves out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{lizId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eve moves out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{eveId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fay moves out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{fayId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cy moves out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tenants/{{cyId}}/move-out",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"leftOn\": \"{{leftOn}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
