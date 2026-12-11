@@ -1,4 +1,4 @@
-import type { Gender, Property, RoomOccupancy } from '../models/types.ts';
+import type { Gender, Property, RoomOccupancy } from '../models/types';
 
 /** Who is being placed: one tenant, or both partners of a couple together. */
 export type PlacementRequest = {

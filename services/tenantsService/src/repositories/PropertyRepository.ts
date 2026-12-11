@@ -1,7 +1,7 @@
-import { pool } from '../db/pool.ts';
-import type { Queryable } from '../db/pool.ts';
+import { pool } from '../db/pool';
+import type { Queryable } from '../db/pool';
 
-import type { Property, RentPlan } from '../models/types.ts';
+import type { Property, RentPlan } from '../models/types';
 
 const PROPERTY_COLUMNS = `id, name, kind, couple_room_rent AS "coupleRoomRent"`;
 const PLAN_COLUMNS = `property_id AS "propertyId", sharing, monthly_rent AS "monthlyRent"`;

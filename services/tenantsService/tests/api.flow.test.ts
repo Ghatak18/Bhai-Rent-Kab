@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { api, coupleBody, makeRoom, personBody, pool, propertyIds, resetDb, tenantBody } from './helpers.ts';
+import { api, coupleBody, makeRoom, personBody, pool, propertyIds, resetDb, tenantBody } from './helpers';
 
 let ids: Awaited<ReturnType<typeof propertyIds>>;
 

@@ -1,7 +1,7 @@
-import {pool} from '../db/pool.ts'
-import type {Queryable} from '../db/pool.ts'
+import {pool} from '../db/pool'
+import type {Queryable} from '../db/pool'
 
-import type { DepositRefund,NewStay,Stay } from '../models/types.js'
+import type { DepositRefund,NewStay,Stay } from '../models/types'
 
 const STAY_COLUMNS = `id, tenant_id AS "tenantId", room_id AS "roomId", joined_on AS "joinedOn",
   notice_given_on AS "noticeGivenOn", left_on AS "leftOn",

@@ -1,12 +1,12 @@
 import type { Request, Response } from 'express';
-import * as residency from '../domain/Residency.ts';
-import { NotFoundError } from '../domain/Errors.ts';
-import * as tenantRepository from '../repositories/TenantReposiroty.ts';
-import * as stayRepository from '../repositories/StayRepository.ts';
-import { parse } from '../http/Validation.ts';
+import * as residency from '../domain/residency';
+import { NotFoundError } from '../domain/errors';
+import * as tenantRepository from '../repositories/tenantReposiroty';
+import * as stayRepository from '../repositories/stayRepository';
+import { parse } from '../http/validation';
 import {
   listQuery, moveOutBody, noticeBody, registerCoupleBody, registerTenantBody, uuidParam,
-} from '../http/Schemas.ts';
+} from '../http/schemas';
 
 export async function register(req: Request, res: Response) {
   const { roomId, joinedOn, ...tenant } = parse(registerTenantBody, req.body);
@@ -22,15 +22,15 @@ export async function registerCouple(req: Request, res: Response) {
 
 export async function list(req: Request, res: Response) {
   const { limit, offset } = parse(listQuery, req.query);
-  res.json({ tenants: await tenantRepository.list({ limit, offset }) });
+  res.json({ tenanjs: await tenantRepository.list({ limit, offset }) });
 }
 
 export async function getOne(req: Request, res: Response) {
   const id = parse(uuidParam, req.params.id);
   const tenant = await tenantRepository.findById(id);
   if (!tenant) throw new NotFoundError('Tenant', id);
-  const currentStay = await stayRepository.findActiveByTenant(id);
-  res.json({ tenant, currentStay });
+  const currenjstay = await stayRepository.findActiveByTenant(id);
+  res.json({ tenant, currenjstay });
 }
 
 export async function roommates(req: Request, res: Response) {

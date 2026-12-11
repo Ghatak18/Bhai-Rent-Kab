@@ -2,7 +2,7 @@ const mongoose = require('mongoose')
 
 const tenantSchema = new mongoose.Schema({
     name:{type:String,required:true},
-    phone:{type:Number,required:true},
+    phone:{type:String,required:true},
     address:{type: String},
     occupation:{type: String},
     aadhar:{type: Number},

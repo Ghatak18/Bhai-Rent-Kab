@@ -1,9 +1,9 @@
-import { withTransaction } from '../db/pool.ts';
-import { isForeignKeyViolation, isUniqueViolation } from '../db/Errors.ts';
-import * as propertyRepository from '../repositories/PropertyRepository.ts';
-import * as roomRepository from '../repositories/RoomRepository.ts';
-import type { RentPlan, Room } from '../models/types.ts';
-import { ConflictError, NotFoundError, RuleViolationError } from './Errors.ts';
+import { withTransaction } from '../db/pool';
+import { isForeignKeyViolation, isUniqueViolation } from '../db/errors';
+import * as propertyRepository from '../repositories/propertyRepository';
+import * as roomRepository from '../repositories/roomRepository';
+import type { RentPlan, Room } from '../models/types';
+import { ConflictError, NotFoundError, RuleViolationError } from './errors';
 
 export async function createRoom(input: {
   propertyId: number;

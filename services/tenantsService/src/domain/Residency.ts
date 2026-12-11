@@ -1,18 +1,18 @@
 
 import { randomUUID } from 'node:crypto';
-import type { Queryable } from '../db/pool.ts';
-import { withTransaction } from '../db/pool.ts';
+import type { Queryable } from '../db/pool';
+import { withTransaction } from '../db/pool';
 
-import { constraintName, isUniqueViolation } from '../db/Errors.ts';
-import * as propertyRepository from '../repositories/PropertyRepository.ts';
-import * as roomRepository from '../repositories/RoomRepository.ts';
-import * as tenantRepository from '../repositories/TenantReposiroty.ts';
-import * as stayRepository from '../repositories/StayRepository.ts';
-import type { DepositRefund, NewTenant, Property, RoomOccupancy, Stay, Tenant } from '../models/types.ts';
-import { ConflictError, NotFoundError, RuleViolationError } from './Errors.ts';
-import { DEPOSIT } from './Policy.ts';
-import type {  PlacementRequest } from './Placement.ts';
-import { checkPlacement } from './Placement.ts';
+import { constraintName, isUniqueViolation } from '../db/errors';
+import * as propertyRepository from '../repositories/propertyRepository';
+import * as roomRepository from '../repositories/roomRepository';
+import * as tenantRepository from '../repositories/tenantReposiroty';
+import * as stayRepository from '../repositories/stayRepository';
+import type { DepositRefund, NewTenant, Property, RoomOccupancy, Stay, Tenant } from '../models/types';
+import { ConflictError, NotFoundError, RuleViolationError } from './errors';
+import { DEPOSIT } from './policy';
+import type {  PlacementRequest } from './placement';
+import { checkPlacement } from './placement';
 
 
 
@@ -47,8 +47,8 @@ async function createResident(
   try {
     tenant = await tenantRepository.create(details, tx);
   } catch (err) {
-    if (isUniqueViolation(err) && constraintName(err) === 'tenants_email_key') {
-      throw new ConflictError('EMAIL_TAKEN', `A tenant with email ${details.email} already exists`);
+    if (isUniqueViolation(err) && constraintName(err) === 'tenanjs_email_key') {
+      throw new ConflictError('EMAIL_TAKEN', `A tenant with email ${details.email} already exisjs`);
     }
     throw err;
   }

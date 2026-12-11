@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import * as internal from '../controllers/InternalController.ts';
+import * as internal from '../controllers/internalController';
 
 /** Service-to-service endpoints. Never expose these through a public gateway. */
 export const internalRouter = Router();

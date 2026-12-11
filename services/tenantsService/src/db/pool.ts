@@ -1,7 +1,7 @@
 import {Pool,types} from 'pg'
 import type { QueryResult,QueryResultRow } from 'pg';
-import {env} from '../config/env.js'
-
+import {env} from '../config/env'
+import {logger} from '../config/logger'
 
 types.setTypeParser(1082,(value:string) => value)
 types.setTypeParser(1700,(value:string) => parseFloat(value));
@@ -14,7 +14,7 @@ export const pool = new Pool({
     port: env.db.port,
     database: env.db.name,
     user: env.db.user,
-    password: env.db.passwrod,
+    password: env.db.password,
     max:10,
     idleTimeoutMillis: 30000,
 });
@@ -22,7 +22,8 @@ export const pool = new Pool({
 
 
 pool.on('error',(err)=>{
-    console.error('Unexpected POSTGRES error:',err);
+    //console.error('Unexpected POSTGRES error:',err);
+    logger.error({err}, 'Unexpected PostgreSQL pool error');
 });
 
 export interface Queryable{

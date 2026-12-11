@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PlacementRequest } from '../src/domain/Placement.ts';
-import  { checkPlacement} from '../src/domain/Placement.ts';
-import type { Property, PropertyKind, RoomOccupancy } from '../src/models/types.ts';
+import type { PlacementRequest } from '../src/domain/placement';
+import  { checkPlacement} from '../src/domain/placement';
+import type { Property, PropertyKind, RoomOccupancy } from '../src/models/types';
 
 const property = (kind: PropertyKind, coupleRoomRent: number | null = null): Property => ({
   id: 1,

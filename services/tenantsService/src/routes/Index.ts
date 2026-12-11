@@ -1,6 +1,6 @@
 import {Router} from 'express';
-import * as tenants from '../controllers/TenantController.ts';
-import * as properties from '../controllers/PropertyController.ts';
+import * as tenants from '../controllers/tenantController';
+import * as properties from '../controllers/propertyController';
 
 export const apiRouter = Router();
 

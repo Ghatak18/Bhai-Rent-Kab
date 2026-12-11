@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
-import { NotFoundError } from '../domain/Errors.ts';
-import * as tenantRepository from '../repositories/TenantReposiroty.ts';
-import { parse } from '../http/Validation.ts';
-import { uuidParam } from '../http/Schemas.ts';
+import { NotFoundError } from '../domain/errors';
+import * as tenantRepository from '../repositories/tenantReposiroty';
+import { parse } from '../http/validation';
+import { uuidParam } from '../http/schemas';
 
 /** For other services (finance-service). Current monthly rent of a tenant's active stay. */
 export async function getTenantRent(req: Request, res: Response) {

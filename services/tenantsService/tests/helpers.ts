@@ -1,6 +1,6 @@
 import request from 'supertest';
-import { app } from '../src/app.ts';
-import { pool } from '../src/db/pool.ts';
+import { app } from '../src/app';
+import { pool } from '../src/db/pool';
 
 export const api = () => request(app);
 

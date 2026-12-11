@@ -1,7 +1,7 @@
-import { pool } from '../db/pool.ts';
-import type { Queryable } from '../db/pool.ts';
+import { pool } from '../db/pool';
+import type { Queryable } from '../db/pool';
 
-import type { Room, RoomOccupancy } from '../models/types.ts';
+import type { Room, RoomOccupancy } from '../models/types';
 
 const ROOM_COLUMNS = `id, property_id AS "propertyId", room_no AS "roomNo", capacity`;
 

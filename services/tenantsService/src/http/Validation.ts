@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import { ValidationError } from '../domain/Errors.ts'
+import { ValidationError } from '../domain/errors'
 
 export function parse<S extends z.ZodType>(schema:S, data:unknown): z.output<S>{
     const result = schema.safeParse(data);

@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express';
-import * as rooms from '../domain/Rooms.ts';
-import { NotFoundError } from '../domain/Errors.ts';
-import * as propertyRepository from '../repositories/PropertyRepository.ts';
-import * as roomRepository from '../repositories/RoomRepository.ts';
-import { parse } from '../http/Validation.ts';
-import { capacityBody, createRoomBody, intParam, rentBody } from '../http/Schemas.ts';
+import * as rooms from '../domain/rooms';
+import { NotFoundError } from '../domain/errors';
+import * as propertyRepository from '../repositories/propertyRepository';
+import * as roomRepository from '../repositories/roomRepository';
+import { parse } from '../http/validation';
+import { capacityBody, createRoomBody, intParam, rentBody } from '../http/schemas';
 
 async function requireProperty(id: number) {
   const property = await propertyRepository.findById(id);

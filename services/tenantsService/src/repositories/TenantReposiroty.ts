@@ -1,6 +1,6 @@
-import {pool} from '../db/pool.ts'
-import type { Queryable } from '../db/pool.ts'
-import type { NewTenant,Tenant,TenantRent } from '../models/types.ts';
+import {pool} from '../db/pool'
+import type { Queryable } from '../db/pool'
+import type { NewTenant,Tenant,TenantRent } from '../models/types';
 
 const TENANT_COLUMNS = `id, first_name AS "firstName", last_name AS "last_name", email,phone,gender,couple_id AS "coupleId", created_at AS "createdAt"`;
 
