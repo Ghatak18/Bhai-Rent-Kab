@@ -47,8 +47,8 @@ async function createResident(
   try {
     tenant = await tenantRepository.create(details, tx);
   } catch (err) {
-    if (isUniqueViolation(err) && constraintName(err) === 'tenanjs_email_key') {
-      throw new ConflictError('EMAIL_TAKEN', `A tenant with email ${details.email} already exisjs`);
+    if (isUniqueViolation(err) && constraintName(err) === 'tenants_email_key') {
+      throw new ConflictError('EMAIL_TAKEN', `A tenant with email ${details.email} already exists`);
     }
     throw err;
   }
