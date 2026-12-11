@@ -1,0 +1,76 @@
+name: tenant-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/tenantsService/**"
+      - ".github/workflows/tenant-service.yml"
+  pull_request:
+    paths:
+      - "services/tenantsService/**"
+      - ".github/workflows/tenant-service.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/tenantsService
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: myapp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U admin -d myapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://admin:ci-only-password@localhost:5432/myapp
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: myapp
+      DB_USER: admin
+      DB_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/tenantsService/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Apply migrations
+        run: npx node-pg-migrate -j sql up
+      - name: Tests
+        run: npm test
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: services/tenantsService
+          push: false
+          tags: tenant-service:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
